@@ -66,6 +66,7 @@ from handlers.owner import (
     set_battle_difficulty,
     set_heal_cost,
     set_guild_cost,
+    set_tm_price,
 )
 from handlers.owner_panel import (
     owner_panel_command, owner_panel_callback, owner_waiting_handler,
@@ -375,6 +376,7 @@ def main():
     app.add_handler(CommandHandler("owstats",           ow_stats))
     app.add_handler(CommandHandler("owlogs",            ow_logs))
     app.add_handler(CommandHandler("owuserinfo",        ow_user_info))
+    app.add_handler(CommandHandler("settmprice",        set_tm_price))
 
     # ── Scheduler ────────────────────────────────────────────────────────────
     jq = app.job_queue

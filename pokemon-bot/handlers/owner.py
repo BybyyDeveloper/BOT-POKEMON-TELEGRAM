@@ -1262,21 +1262,87 @@ async def ow_user_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
         inv = _json.loads(user.inventory or "{}")
         inv_str = ", ".join(f"{v}x {k}" for k, v in list(inv.items())[:5]) or "Kosong"
 
+        u_first = user.first_name or "—"
+        u_uname = user.username or "—"
+        u_banned = user.is_banned
+        u_ban_reason = user.ban_reason or ""
+        u_level = user.level
+        u_exp = user.exp
+        u_coins = user.coins
+        u_gems = user.gems
+        u_catches = user.total_catches
+        u_battles = user.total_battles
+        u_wins = user.total_wins
+        u_streak = user.daily_streak
+        u_guild_id = user.guild_id
+
     text = (
         f"👤 *USER INFO*\n"
         f"{'─' * 25}\n"
         f"🆔 ID: `{target_id}`\n"
-        f"👤 Nama: *{user.first_name or '—'}* (@{user.username or '—'})\n"
-        f"🚫 Banned: *{'Ya' if user.is_banned else 'Tidak'}*"
-        + (f"\n  Alasan: _{user.ban_reason}_" if user.is_banned else "") + "\n\n"
+        f"👤 Nama: *{u_first}* (@{u_uname})\n"
+        f"🚫 Banned: *{'Ya' if u_banned else 'Tidak'}*"
+        + (f"\n  Alasan: _{u_ban_reason}_" if u_banned else "") + "\n\n"
         f"📊 *Stats:*\n"
-        f"  ⭐ Level: {user.level} | EXP: {user.exp}\n"
-        f"  💰 Coins: {user.coins:,} | 💎 Gems: {user.gems}\n"
-        f"  🎯 Catches: {user.total_catches}\n"
-        f"  ⚔️ Battles: {user.total_battles} (Wins: {user.total_wins})\n"
-        f"  🔥 Streak: {user.daily_streak}\n\n"
+        f"  ⭐ Level: {u_level} | EXP: {u_exp}\n"
+        f"  💰 Coins: {u_coins:,} | 💎 Gems: {u_gems}\n"
+        f"  🎯 Catches: {u_catches}\n"
+        f"  ⚔️ Battles: {u_battles} (Wins: {u_wins})\n"
+        f"  🔥 Streak: {u_streak}\n\n"
         f"🎒 Pokemon: *{pcount}* (✨ {shiny} shiny)\n"
         f"🎒 Inventori: _{inv_str}_\n"
-        f"🏰 Guild ID: {user.guild_id or '—'}"
+        f"🏰 Guild ID: {u_guild_id or '—'}"
     )
     await update.message.reply_text(text, parse_mode="Markdown")
+
+
+@owner_only
+async def set_tm_price(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/settmprice <tm_type> <harga> — Atur harga TM di shop."""
+    if len(context.args or []) < 2:
+        from systems.api_cache import TM_CONFIG
+        tm_list = " | ".join(TM_CONFIG.keys())
+        await update.message.reply_text(
+            f"❌ Penggunaan: `/settmprice <tm_type> <harga>`\n"
+            f"TM tersedia: `{tm_list}`\n"
+            f"Contoh: `/settmprice tm_rare 2000`",
+            parse_mode="Markdown"
+        )
+        return
+
+    tm_type = context.args[0].lower()
+    try:
+        new_price = int(context.args[1])
+    except ValueError:
+        await update.message.reply_text("❌ Harga harus berupa angka.")
+        return
+
+    from systems.api_cache import TM_CONFIG
+    if tm_type not in TM_CONFIG:
+        tm_list = ", ".join(TM_CONFIG.keys())
+        await update.message.reply_text(
+            f"❌ TM tidak valid. Pilih: `{tm_list}`",
+            parse_mode="Markdown"
+        )
+        return
+
+    if new_price < 0:
+        await update.message.reply_text("❌ Harga tidak boleh negatif.")
+        return
+
+    old_price = TM_CONFIG[tm_type]["price"]
+    TM_CONFIG[tm_type]["price"] = new_price
+
+    if tm_type in cfg.SHOP_ITEMS:
+        cfg.SHOP_ITEMS[tm_type]["price"] = new_price
+
+    from database.engine import set_setting
+    set_setting(f"tm_price_{tm_type}", str(new_price))
+
+    logger.info(f"Owner {update.effective_user.id} set {tm_type} price: {old_price} → {new_price}")
+    await update.message.reply_text(
+        f"✅ Harga *{TM_CONFIG[tm_type]['name']}* diubah:\n"
+        f"  `{old_price:,}` → `{new_price:,}` 💰\n\n"
+        f"_Perubahan langsung berlaku di /tmshop dan /shop_",
+        parse_mode="Markdown"
+    )

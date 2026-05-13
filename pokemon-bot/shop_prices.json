@@ -1,8 +1,8 @@
 {
-  "pokeball": 1000,
-  "greatball": 3000,
-  "ultraball": 6000,
-  "masterball": 50000,
+  "pokeball": 5000,
+  "greatball": 15000,
+  "ultraball": 60000,
+  "masterball": 300000,
   "potion": 500,
   "superpotion": 4000,
   "maxpotion": 12000,

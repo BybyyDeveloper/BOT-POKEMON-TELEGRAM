@@ -76,6 +76,7 @@ async def guild_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"  🎣 Catch: *x{guild.buff_catch:.2f}* | ✨ Shiny: *x{guild.buff_shiny:.2f}*"
         )
 
+        my_guild_id = db_user.guild_id
         g_data = {
             "emblem": guild.emblem, "name": guild.name, "desc": guild.description or "Belum ada deskripsi",
             "level": guild.level, "exp": current_exp, "next_exp": next_exp, "exp_progress": exp_progress,
@@ -86,12 +87,12 @@ async def guild_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = []
     if my_role in ("leader", "co_leader", "officer"):
         keyboard.append([
-            InlineKeyboardButton("👥 Member", callback_data=f"guild_members_{db_user.guild_id}"),
-            InlineKeyboardButton("📜 Log", callback_data=f"guild_log_{db_user.guild_id}"),
+            InlineKeyboardButton("👥 Member", callback_data=f"guild_members_{my_guild_id}"),
+            InlineKeyboardButton("📜 Log", callback_data=f"guild_log_{my_guild_id}"),
         ])
     keyboard.append([
-        InlineKeyboardButton("🏆 Kontribusi", callback_data=f"guild_contrib_{db_user.guild_id}"),
-        InlineKeyboardButton("⚔️ War Status", callback_data=f"guild_war_status_{db_user.guild_id}"),
+        InlineKeyboardButton("🏆 Kontribusi", callback_data=f"guild_contrib_{my_guild_id}"),
+        InlineKeyboardButton("⚔️ War Status", callback_data=f"guild_war_status_{my_guild_id}"),
     ])
 
     text = (

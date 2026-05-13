@@ -181,6 +181,12 @@ async def setbattle_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("❌ Masukkan nomor Pokemon.")
         return
 
+    pkmn_name = ""
+    pkmn_level = 1
+    pkmn_hp = 0
+    pkmn_max_hp = 0
+    move_names: list[str] = []
+
     with get_session() as session:
         db_user = get_or_create_user(session, user.id, user.username or "", user.first_name or "")
         all_pkmn = list(session.query(Pokemon).filter_by(owner_id=user.id).order_by(Pokemon.id).all())
@@ -192,17 +198,23 @@ async def setbattle_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text("❌ Pokemon ini pingsan! Heal dulu dengan /heal.")
             return
         db_user.active_team = json.dumps([pkmn.id])
+        pkmn_id = pkmn.id
+        pkmn_name = pkmn.nickname or pkmn.name
+        pkmn_level = pkmn.level
+        pkmn_hp = pkmn.current_hp
+        pkmn_max_hp = pkmn.max_hp
+        pkmn_types = pkmn.types.split(",")
 
-        moves = get_pokemon_active_moves(pkmn.id)
-        if not moves:
-            init_pokemon_moves(pkmn.id, pkmn.types.split(","), pkmn.level)
-            moves = get_pokemon_active_moves(pkmn.id)
-        move_names = [m["display_name"] for m in moves]
+    moves = get_pokemon_active_moves(pkmn_id)
+    if not moves:
+        init_pokemon_moves(pkmn_id, pkmn_types, pkmn_level)
+        moves = get_pokemon_active_moves(pkmn_id)
+    move_names = [m["display_name"] for m in moves]
 
     await update.message.reply_text(
         f"✅ Pokemon aktif diatur!\n\n"
-        f"🎖️ *{pkmn.nickname or pkmn.name}* (Lv.{pkmn.level})\n"
-        f"❤️ HP: {pkmn.current_hp}/{pkmn.max_hp}\n"
+        f"🎖️ *{pkmn_name}* (Lv.{pkmn_level})\n"
+        f"❤️ HP: {pkmn_hp}/{pkmn_max_hp}\n"
         f"📖 Moves: {', '.join(move_names) or 'Belum ada'}",
         parse_mode="Markdown"
     )
