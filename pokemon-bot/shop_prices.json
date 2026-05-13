@@ -1,0 +1,12 @@
+{
+  "pokeball": 1000,
+  "greatball": 3000,
+  "ultraball": 6000,
+  "masterball": 50000,
+  "potion": 500,
+  "superpotion": 4000,
+  "maxpotion": 12000,
+  "revive": 8000,
+  "luckycharm": 20000,
+  "expbooster": 15000
+}
