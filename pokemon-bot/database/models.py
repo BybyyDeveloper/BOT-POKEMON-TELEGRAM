@@ -1,7 +1,7 @@
 from __future__ import annotations
 import time
 from sqlalchemy import (
-    Column, Integer, String, Float, Boolean, Text, BigInteger, ForeignKey, JSON
+    Column, Integer, String, Float, Boolean, Text, BigInteger, ForeignKey, JSON, UniqueConstraint
 )
 from sqlalchemy.orm import DeclarativeBase, relationship
 
@@ -27,6 +27,8 @@ class User(Base):
     last_catch = Column(Integer, default=0)
     last_battle = Column(Integer, default=0)
     last_spawn_msg = Column(Integer, default=0)
+    last_guild_join = Column(Integer, default=0)
+    last_guild_leave = Column(Integer, default=0)
     pokedex_count = Column(Integer, default=0)
     total_catches = Column(Integer, default=0)
     total_battles = Column(Integer, default=0)
@@ -36,8 +38,11 @@ class User(Base):
     badges = Column(Text, default="[]")
     achievements = Column(Text, default="[]")
     guild_id = Column(Integer, ForeignKey("guilds.id"), nullable=True)
+    guild_role = Column(String(20), default="member")
+    guild_contribution = Column(Integer, default=0)
     active_team = Column(Text, default="[]")
     inventory = Column(Text, default="{}")
+    move_inventory = Column(Text, default="[]")
     registered_at = Column(Integer, default=lambda: int(time.time()))
     active_quest = Column(Text, default="{}")
     quest_progress = Column(Text, default="{}")
@@ -81,6 +86,7 @@ class Pokemon(Base):
     ability = Column(String(64), default="")
     types = Column(String(64), default="normal")
     moves = Column(Text, default="[]")
+    active_moves = Column(Text, default="[]")
     held_item = Column(String(64), nullable=True)
     happiness = Column(Integer, default=70)
     status_effect = Column(String(20), nullable=True)
@@ -98,12 +104,60 @@ class Guild(Base):
     level = Column(Integer, default=1)
     exp = Column(Integer, default=0)
     coins = Column(Integer, default=0)
+    gems = Column(Integer, default=0)
     emblem = Column(String(10), default="🏰")
     created_at = Column(Integer, default=lambda: int(time.time()))
     max_members = Column(Integer, default=20)
+    min_level = Column(Integer, default=1)
+    is_public = Column(Boolean, default=True)
     win_streak = Column(Integer, default=0)
     total_battles = Column(Integer, default=0)
+    total_wins = Column(Integer, default=0)
+    war_points = Column(Integer, default=0)
+    buff_exp = Column(Float, default=1.0)
+    buff_coin = Column(Float, default=1.0)
+    buff_catch = Column(Float, default=1.0)
+    buff_shiny = Column(Float, default=1.0)
+    notice = Column(Text, default="")
     members = relationship("User", back_populates="guild", foreign_keys=[User.guild_id])
+    logs = relationship("GuildLog", back_populates="guild", lazy="dynamic")
+
+
+class GuildLog(Base):
+    __tablename__ = "guild_logs"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    guild_id = Column(Integer, ForeignKey("guilds.id"), nullable=False)
+    user_id = Column(BigInteger, nullable=True)
+    username = Column(String(64), default="")
+    action = Column(String(64), nullable=False)
+    detail = Column(Text, default="")
+    timestamp = Column(Integer, default=lambda: int(time.time()))
+    guild = relationship("Guild", back_populates="logs")
+
+
+class GuildWar(Base):
+    __tablename__ = "guild_wars"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    attacker_guild_id = Column(Integer, ForeignKey("guilds.id"), nullable=False)
+    defender_guild_id = Column(Integer, ForeignKey("guilds.id"), nullable=False)
+    attacker_score = Column(Integer, default=0)
+    defender_score = Column(Integer, default=0)
+    status = Column(String(20), default="pending")
+    started_at = Column(Integer, default=lambda: int(time.time()))
+    ended_at = Column(Integer, nullable=True)
+    winner_guild_id = Column(Integer, nullable=True)
+    reward_coins = Column(Integer, default=1000)
+
+
+class GuildContribution(Base):
+    __tablename__ = "guild_contributions"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    guild_id = Column(Integer, ForeignKey("guilds.id"), nullable=False)
+    user_id = Column(BigInteger, ForeignKey("users.id"), nullable=False)
+    coins_donated = Column(Integer, default=0)
+    gems_donated = Column(Integer, default=0)
+    total_score = Column(Integer, default=0)
+    last_donation = Column(Integer, default=0)
 
 
 class ActiveSpawn(Base):
@@ -123,6 +177,29 @@ class ActiveSpawn(Base):
     base_experience = Column(Integer, default=50)
     spawned_at = Column(Integer, default=lambda: int(time.time()))
     message_id = Column(Integer, nullable=True)
+    spawn_lock = Column(Boolean, default=False)
+
+
+class PersonalSpawn(Base):
+    __tablename__ = "personal_spawns"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    owner_id = Column(BigInteger, ForeignKey("users.id"), nullable=False)
+    chat_id = Column(BigInteger, nullable=False)
+    message_id = Column(Integer, nullable=True)
+    pokemon_id = Column(Integer, nullable=False)
+    pokemon_name = Column(String(64), nullable=False)
+    rarity = Column(String(20), default="common")
+    is_shiny = Column(Boolean, default=False)
+    is_alpha = Column(Boolean, default=False)
+    hp = Column(Integer, default=50)
+    attack = Column(Integer, default=50)
+    defense = Column(Integer, default=50)
+    types = Column(String(64), default="normal")
+    sprite_url = Column(Text, default="")
+    base_experience = Column(Integer, default=50)
+    ball_used = Column(String(20), default="pokeball")
+    spawned_at = Column(Integer, default=lambda: int(time.time()))
+    is_caught = Column(Boolean, default=False)
 
 
 class Battle(Base):
@@ -146,6 +223,38 @@ class Battle(Base):
     winner_id = Column(BigInteger, nullable=True)
     challenger_status = Column(String(20), nullable=True)
     opponent_status = Column(String(20), nullable=True)
+    challenger_atk_stage = Column(Integer, default=0)
+    challenger_def_stage = Column(Integer, default=0)
+    opponent_atk_stage = Column(Integer, default=0)
+    opponent_def_stage = Column(Integer, default=0)
+    weather_effect = Column(String(20), default="none")
+
+
+class MoveData(Base):
+    __tablename__ = "move_data"
+    id = Column(Integer, primary_key=True)
+    name = Column(String(64), nullable=False, unique=True)
+    type_ = Column(String(20), default="normal")
+    power = Column(Integer, default=0)
+    accuracy = Column(Integer, default=100)
+    pp = Column(Integer, default=20)
+    damage_class = Column(String(20), default="physical")
+    effect = Column(Text, default="")
+    effect_chance = Column(Integer, default=0)
+    priority = Column(Integer, default=0)
+    cached_at = Column(Integer, default=lambda: int(time.time()))
+
+
+class LearnedMove(Base):
+    __tablename__ = "learned_moves"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    pokemon_db_id = Column(Integer, ForeignKey("pokemon.id"), nullable=False)
+    move_name = Column(String(64), nullable=False)
+    current_pp = Column(Integer, default=20)
+    max_pp = Column(Integer, default=20)
+    slot = Column(Integer, default=0)
+    is_active = Column(Boolean, default=True)
+    __table_args__ = (UniqueConstraint("pokemon_db_id", "move_name"),)
 
 
 class Marketplace(Base):

@@ -106,16 +106,24 @@ WEATHER_EMOJI: dict[str, str] = {
 
 # ── Shop items ────────────────────────────────────────────────────────────────
 SHOP_ITEMS: dict[str, dict] = {
-    "pokeball":    {"price": 100,  "emoji": "🔴", "desc": "Pokeball biasa (70% catch rate)"},
-    "greatball":   {"price": 300,  "emoji": "🔵", "desc": "Greatball (85% catch rate)"},
-    "ultraball":   {"price": 600,  "emoji": "🟡", "desc": "Ultraball (95% catch rate)"},
-    "masterball":  {"price": 5000, "emoji": "🟣", "desc": "Masterball (100% catch rate)"},
+    # Pokeballs — digunakan untuk Personal Spawn (bukan auto-catch)
+    "pokeball":    {"price": 100,  "emoji": "🔴", "desc": "Spawn Pokemon Common/Uncommon pribadimu"},
+    "greatball":   {"price": 300,  "emoji": "🔵", "desc": "Spawn Pokemon Rare pribadimu"},
+    "ultraball":   {"price": 600,  "emoji": "🟡", "desc": "Spawn Pokemon Epic/Legendary pribadimu"},
+    "masterball":  {"price": 5000, "emoji": "🟣", "desc": "Spawn Pokemon Mythical/Ultra Beast pribadimu"},
+    # Potions
     "potion":      {"price": 150,  "emoji": "💊", "desc": "Pulihkan 50 HP Pokemon"},
     "superpotion": {"price": 400,  "emoji": "💉", "desc": "Pulihkan 150 HP Pokemon"},
     "maxpotion":   {"price": 1200, "emoji": "🧪", "desc": "Pulihkan HP penuh"},
     "revive":      {"price": 800,  "emoji": "💫", "desc": "Hidupkan Pokemon yang pingsan"},
+    # Boosters
     "luckycharm":  {"price": 2000, "emoji": "🍀", "desc": "+5% Shiny rate (1 hari)"},
     "expbooster":  {"price": 1500, "emoji": "⚡", "desc": "2x EXP (1 hari)"},
+    # TM (Technical Machine) — beli juga via /tmshop
+    "tm_common":   {"price": 500,   "emoji": "📀", "desc": "TM Common — gacha move dasar"},
+    "tm_rare":     {"price": 1500,  "emoji": "💿", "desc": "TM Rare — gacha move menengah"},
+    "tm_epic":     {"price": 4000,  "emoji": "💾", "desc": "TM Epic — gacha move epik"},
+    "tm_legendary":{"price": 10000, "emoji": "📼", "desc": "TM Legendary — gacha move ultimate"},
 }
 
 # ── Type chart (attacker → {defender: multiplier}) ───────────────────────────

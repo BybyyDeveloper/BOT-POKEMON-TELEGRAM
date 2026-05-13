@@ -32,8 +32,22 @@ from handlers.shop import shop_handler, buy_handler, sell_handler, inventory_han
 from handlers.leaderboard import leaderboard_handler
 from handlers.guild import (
     guild_handler, guild_create_handler, guild_join_handler,
-    guild_leave_handler, guild_list_handler,
+    guild_leave_handler, guild_list_handler, guild_callback,
+    guild_donate_handler, guild_kick_handler, guild_promote_handler,
+    guild_demote_handler, guild_transfer_handler,
 )
+from handlers.guild_war import (
+    guildwar_handler, guildwarscore_handler, guildwarrank_handler,
+)
+from handlers.personal_spawn import (
+    spawn_pokeball_handler, spawn_greatball_handler,
+    spawn_ultraball_handler, spawn_masterball_handler,
+)
+from handlers.move_handler import (
+    moves_handler, setmove_handler, forgetmove_handler,
+    setmove_callback,
+)
+from handlers.tm_handler import tmshop_handler, usetm_handler, tm_buy_callback
 from handlers.rename import rename_handler, favorite_handler, release_handler
 from handlers.menu import menu_handler, menu_callback
 from handlers.admin import (
@@ -80,43 +94,63 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def post_init(application: Application):
-    # Apply saved shop price overrides
     from systems.shop_config import apply_price_overrides
     apply_price_overrides()
 
+    from database.migration import run_migrations
+    run_migrations()
+
+    from systems.spawn_validator import recover_spawns_after_restart
+    recover_spawns_after_restart()
+
     player_commands = [
-        BotCommand("start",         "Mulai / registrasi"),
-        BotCommand("menu",          "Menu utama dengan tombol interaktif"),
-        BotCommand("profile",       "Lihat profil trainer"),
-        BotCommand("stats",         "Detail statistik Pokemon"),
-        BotCommand("mypokemon",     "Koleksi Pokemon kamu"),
-        BotCommand("pokemon",       "Detail Pokemon (nomor)"),
-        BotCommand("battle",        "Battle lawan Pokemon liar"),
-        BotCommand("heal",          "Pulihkan HP Pokemon (50💰)"),
-        BotCommand("daily",         "Claim hadiah harian"),
-        BotCommand("quest",         "Lihat quest aktif"),
-        BotCommand("claim",         "Claim reward quest"),
-        BotCommand("shop",          "Toko item"),
-        BotCommand("buy",           "Beli item"),
-        BotCommand("sell",          "Jual item"),
-        BotCommand("inventory",     "Cek inventori"),
-        BotCommand("leaderboard",   "Papan peringkat"),
-        BotCommand("hint",          "Hint pokemon yang spawn"),
-        BotCommand("eventstatus",   "Status event aktif"),
-        BotCommand("guild",         "Info guild"),
-        BotCommand("guildcreate",   "Buat guild baru"),
-        BotCommand("guildjoin",     "Bergabung ke guild"),
-        BotCommand("guildleave",    "Keluar dari guild"),
-        BotCommand("guildlist",     "Daftar semua guild"),
-        BotCommand("renamepokemon", "Ganti nama Pokemon"),
-        BotCommand("favorite",      "Tandai Pokemon favorit"),
-        BotCommand("release",       "Lepaskan Pokemon"),
+        BotCommand("start",             "Mulai / registrasi"),
+        BotCommand("menu",              "Menu utama interaktif"),
+        BotCommand("profile",           "Profil trainer"),
+        BotCommand("mypokemon",         "Koleksi Pokemon kamu"),
+        BotCommand("pokemon",           "Detail Pokemon (nomor)"),
+        BotCommand("setbattle",         "Pilih Pokemon untuk battle"),
+        BotCommand("battle",            "Battle lawan Pokemon liar"),
+        BotCommand("heal",              "Pulihkan Pokemon (50💰)"),
+        BotCommand("moves",             "Lihat move Pokemon"),
+        BotCommand("setmove",           "Atur move slot Pokemon"),
+        BotCommand("forgetmove",        "Lupakan move Pokemon"),
+        BotCommand("tmshop",            "Toko TM (Technical Machine)"),
+        BotCommand("usetm",             "Gunakan TM pada Pokemon"),
+        BotCommand("daily",             "Hadiah harian"),
+        BotCommand("quest",             "Quest aktif"),
+        BotCommand("claim",             "Claim reward quest"),
+        BotCommand("shop",              "Toko item"),
+        BotCommand("buy",               "Beli item"),
+        BotCommand("inventory",         "Cek inventori"),
+        BotCommand("leaderboard",       "Papan peringkat"),
+        BotCommand("hint",              "Hint pokemon yang spawn"),
+        BotCommand("spawnpokeball",     "Spawn Pokemon dengan Pokeball"),
+        BotCommand("spawngreatball",    "Spawn Pokemon dengan Great Ball"),
+        BotCommand("spawnultraball",    "Spawn Pokemon dengan Ultra Ball"),
+        BotCommand("spawnmasterball",   "Spawn Pokemon dengan Master Ball"),
+        BotCommand("guild",             "Info guild kamu"),
+        BotCommand("guildcreate",       "Buat guild baru"),
+        BotCommand("guildjoin",         "Bergabung ke guild"),
+        BotCommand("guildleave",        "Keluar dari guild"),
+        BotCommand("guildlist",         "Daftar semua guild"),
+        BotCommand("guilddonate",       "Donasi ke guild"),
+        BotCommand("guildkick",         "Kick member guild"),
+        BotCommand("guildpromote",      "Promote member guild"),
+        BotCommand("guilddemote",       "Demote member guild"),
+        BotCommand("guildwar",          "Deklarasi/lihat guild war"),
+        BotCommand("guildwarscore",     "Skor guild war aktif"),
+        BotCommand("guildwarrank",      "Ranking guild war"),
+        BotCommand("eventstatus",       "Status event aktif"),
+        BotCommand("renamepokemon",     "Ganti nama Pokemon"),
+        BotCommand("favorite",          "Tandai Pokemon favorit"),
+        BotCommand("release",           "Lepaskan Pokemon"),
     ]
     await application.bot.set_my_commands(player_commands)
     logger.info("✅ Bot commands registered.")
 
 
-# ── Scheduler callbacks ────────────────────────────────────────────────────────
+# ── Scheduler callbacks ──────────────────────────────────────────────────────
 
 async def spawn_job(context: ContextTypes.DEFAULT_TYPE):
     from scheduler.tasks import run_spawn_cycle
@@ -135,10 +169,20 @@ async def weather_job(context: ContextTypes.DEFAULT_TYPE):
 
 async def event_check_job(context: ContextTypes.DEFAULT_TYPE):
     from systems.event_system import get_active_event
-    get_active_event()  # triggers expiry cleanup
+    get_active_event()
 
 
-# ── Maintenance guard ─────────────────────────────────────────────────────────
+async def personal_spawn_timeout_job(context: ContextTypes.DEFAULT_TYPE):
+    from scheduler.tasks import run_personal_spawn_cleanup
+    await run_personal_spawn_cleanup(context.bot)
+
+
+async def guild_war_check_job(context: ContextTypes.DEFAULT_TYPE):
+    from scheduler.tasks import run_guild_war_check
+    await run_guild_war_check(context.bot)
+
+
+# ── Maintenance guard ───────────────────────────────────────────────────────
 
 async def maintenance_guard(update: Update, context: ContextTypes.DEFAULT_TYPE):
     import config as cfg
@@ -156,13 +200,16 @@ async def maintenance_guard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         raise Exception("maintenance")
 
 
-# ── Owner waiting-state message interceptor ───────────────────────────────────
+# ── Owner waiting-state message interceptor ─────────────────────────────────
 
 async def owner_waiting_interceptor(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """High-priority handler: intercepts text messages when owner is in a waiting state."""
     consumed = await owner_waiting_handler(update, context)
-    if not consumed:
-        # Not consumed — pass to catch_detect
+    if consumed:
+        return
+    from handlers.personal_spawn import handle_personal_catch
+    caught = await handle_personal_catch(update, context)
+    if not caught:
         await message_catch_handler(update, context)
 
 
@@ -192,22 +239,21 @@ def main():
 
     app.add_error_handler(error_handler)
 
-    # Handler: bot ditambahkan ke grup
     app.add_handler(ChatMemberHandler(bot_chat_member_handler, ChatMemberHandler.MY_CHAT_MEMBER))
 
-    # ── Owner Panel (inline) — highest priority ───────────────────────────────
+    # ── Owner Panel ──────────────────────────────────────────────────────────
     app.add_handler(CommandHandler("owner",      owner_panel_command), group=0)
     app.add_handler(CommandHandler("ownerpanel", owner_panel_command), group=0)
     app.add_handler(CallbackQueryHandler(owner_panel_callback, pattern=r"^owp_"), group=0)
 
-    # ── Core player commands ──────────────────────────────────────────────────
+    # ── Core ─────────────────────────────────────────────────────────────────
     app.add_handler(CommandHandler("start",         start_handler))
     app.add_handler(CommandHandler("menu",          menu_handler))
     app.add_handler(CommandHandler("profile",       profile_handler))
     app.add_handler(CommandHandler("stats",         stats_handler))
     app.add_handler(CallbackQueryHandler(menu_callback, pattern=r"^menu_"))
 
-    # ── Pokemon management ────────────────────────────────────────────────────
+    # ── Pokemon management ───────────────────────────────────────────────────
     app.add_handler(CommandHandler("mypokemon",     mypokemon_handler))
     app.add_handler(CommandHandler("pokemon",       pokemon_detail_handler))
     app.add_handler(CommandHandler("renamepokemon", rename_handler))
@@ -216,52 +262,78 @@ def main():
     app.add_handler(CallbackQueryHandler(evolve_callback,          pattern=r"^evolve_"))
     app.add_handler(CallbackQueryHandler(collection_sort_callback, pattern=r"^col_"))
 
-    # ── Battle ────────────────────────────────────────────────────────────────
+    # ── Battle ───────────────────────────────────────────────────────────────
     app.add_handler(CommandHandler("setbattle",     setbattle_handler))
     app.add_handler(CommandHandler("battle",        battle_handler))
     app.add_handler(CommandHandler("heal",          heal_handler))
     app.add_handler(CallbackQueryHandler(battle_callback, pattern=r"^battle_"))
     app.add_handler(CallbackQueryHandler(pvp_callback,    pattern=r"^pvp_|^pvpb_"))
 
-    # ── Daily / Quest ─────────────────────────────────────────────────────────
+    # ── Move System ──────────────────────────────────────────────────────────
+    app.add_handler(CommandHandler("moves",         moves_handler))
+    app.add_handler(CommandHandler("setmove",       setmove_handler))
+    app.add_handler(CommandHandler("forgetmove",    forgetmove_handler))
+    app.add_handler(CallbackQueryHandler(setmove_callback, pattern=r"^setmove_"))
+
+    # ── TM System ────────────────────────────────────────────────────────────
+    app.add_handler(CommandHandler("tmshop",        tmshop_handler))
+    app.add_handler(CommandHandler("usetm",         usetm_handler))
+    app.add_handler(CallbackQueryHandler(tm_buy_callback, pattern=r"^tm_buy_"))
+
+    # ── Personal Spawn ───────────────────────────────────────────────────────
+    app.add_handler(CommandHandler("spawnpokeball",   spawn_pokeball_handler))
+    app.add_handler(CommandHandler("spawngreatball",  spawn_greatball_handler))
+    app.add_handler(CommandHandler("spawnultraball",  spawn_ultraball_handler))
+    app.add_handler(CommandHandler("spawnmasterball", spawn_masterball_handler))
+
+    # ── Daily / Quest ────────────────────────────────────────────────────────
     app.add_handler(CommandHandler("daily",         daily_handler))
     app.add_handler(CommandHandler("quest",         quest_handler))
     app.add_handler(CommandHandler("claim",         claim_handler))
 
-    # ── Economy ───────────────────────────────────────────────────────────────
+    # ── Economy ──────────────────────────────────────────────────────────────
     app.add_handler(CommandHandler("shop",          shop_handler))
     app.add_handler(CommandHandler("buy",           buy_handler))
     app.add_handler(CommandHandler("sell",          sell_handler))
     app.add_handler(CommandHandler("inventory",     inventory_handler))
 
-    # ── Social / Leaderboard ──────────────────────────────────────────────────
+    # ── Social ───────────────────────────────────────────────────────────────
     app.add_handler(CommandHandler("leaderboard",   leaderboard_handler))
 
-    # ── Events (public view) ──────────────────────────────────────────────────
+    # ── Events ───────────────────────────────────────────────────────────────
     app.add_handler(CommandHandler("eventstatus",   event_status))
     app.add_handler(CommandHandler("eventlist",     event_list))
 
-    # ── Guild ─────────────────────────────────────────────────────────────────
+    # ── Guild ────────────────────────────────────────────────────────────────
     app.add_handler(CommandHandler("guild",         guild_handler))
     app.add_handler(CommandHandler("guildcreate",   guild_create_handler))
     app.add_handler(CommandHandler("guildjoin",     guild_join_handler))
     app.add_handler(CommandHandler("guildleave",    guild_leave_handler))
     app.add_handler(CommandHandler("guildlist",     guild_list_handler))
+    app.add_handler(CommandHandler("guilddonate",   guild_donate_handler))
+    app.add_handler(CommandHandler("guildkick",     guild_kick_handler))
+    app.add_handler(CommandHandler("guildpromote",  guild_promote_handler))
+    app.add_handler(CommandHandler("guilddemote",   guild_demote_handler))
+    app.add_handler(CommandHandler("guildtransfer", guild_transfer_handler))
+    app.add_handler(CallbackQueryHandler(guild_callback, pattern=r"^guild_"))
 
-    # ── Spawn detect + hint ───────────────────────────────────────────────────
+    # ── Guild War ────────────────────────────────────────────────────────────
+    app.add_handler(CommandHandler("guildwar",      guildwar_handler))
+    app.add_handler(CommandHandler("guildwarscore", guildwarscore_handler))
+    app.add_handler(CommandHandler("guildwarrank",  guildwarrank_handler))
+
+    # ── Spawn detect + hint ──────────────────────────────────────────────────
     app.add_handler(CommandHandler("hint",          hint_handler))
-    # Single MessageHandler that handles both owner waiting-state and catch detection
     app.add_handler(MessageHandler(
         filters.TEXT & ~filters.COMMAND & filters.ChatType.GROUPS,
         owner_waiting_interceptor,
     ))
-    # Also handle owner waiting-state in private chats
     app.add_handler(MessageHandler(
         filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE,
         owner_waiting_handler,
     ))
 
-    # ── Admin commands ────────────────────────────────────────────────────────
+    # ── Admin commands ───────────────────────────────────────────────────────
     app.add_handler(CommandHandler("admin",         admin_handler))
     app.add_handler(CommandHandler("ban",           ban_handler))
     app.add_handler(CommandHandler("unban",         unban_handler))
@@ -270,59 +342,50 @@ def main():
     app.add_handler(CommandHandler("stats_global",  global_stats_handler))
     app.add_handler(CommandHandler("spawn_force",   admin_spawn_handler))
 
-    # ── Owner slash commands (legacy) ─────────────────────────────────────────
-    # Pokemon management
+    # ── Owner commands ───────────────────────────────────────────────────────
     app.add_handler(CommandHandler("givepokemon",       give_pokemon))
     app.add_handler(CommandHandler("giverandompokemon", give_random_pokemon))
     app.add_handler(CommandHandler("takepokemon",       take_pokemon))
     app.add_handler(CommandHandler("editpokemon",       edit_pokemon))
     app.add_handler(CommandHandler("resetpokemon",      reset_pokemon))
+    app.add_handler(CommandHandler("owgive",            ow_give))
+    app.add_handler(CommandHandler("owgiveitem",        ow_give_item))
+    app.add_handler(CommandHandler("owgiveall",         ow_give_all))
+    app.add_handler(CommandHandler("owsetcoin",         ow_set_coin))
+    app.add_handler(CommandHandler("owspawn",           ow_spawn))
+    app.add_handler(CommandHandler("owspawnall",        ow_spawn_all))
+    app.add_handler(CommandHandler("owclearspawn",      ow_clear_spawn))
+    app.add_handler(CommandHandler("setspawnrate",      set_spawn_rate))
+    app.add_handler(CommandHandler("setbattledifficulty", set_battle_difficulty))
+    app.add_handler(CommandHandler("sethealcost",       set_heal_cost))
+    app.add_handler(CommandHandler("setguildcost",      set_guild_cost))
+    app.add_handler(CommandHandler("owevent",           ow_event))
+    app.add_handler(CommandHandler("owstop",            ow_stop_event))
+    app.add_handler(CommandHandler("owban",             ow_ban))
+    app.add_handler(CommandHandler("owunban",           ow_unban))
+    app.add_handler(CommandHandler("owwipe",            ow_wipe))
+    app.add_handler(CommandHandler("setlevel",          set_level))
+    app.add_handler(CommandHandler("setadmin",          set_admin))
+    app.add_handler(CommandHandler("removeadmin",       remove_admin))
+    app.add_handler(CommandHandler("owbroadcast",       ow_broadcast))
+    app.add_handler(CommandHandler("owannounce",        ow_announce))
+    app.add_handler(CommandHandler("maintenance",       maintenance_handler))
+    app.add_handler(CommandHandler("setshinyrate",      set_shiny_rate))
+    app.add_handler(CommandHandler("setalpha",          set_alpha_rate))
+    app.add_handler(CommandHandler("owstats",           ow_stats))
+    app.add_handler(CommandHandler("owlogs",            ow_logs))
+    app.add_handler(CommandHandler("owuserinfo",        ow_user_info))
 
-    # Economy
-    app.add_handler(CommandHandler("owgive",        ow_give))
-    app.add_handler(CommandHandler("owgiveitem",    ow_give_item))
-    app.add_handler(CommandHandler("owgiveall",     ow_give_all))
-    app.add_handler(CommandHandler("owsetcoin",     ow_set_coin))
-
-    # Spawn control
-    app.add_handler(CommandHandler("owspawn",              ow_spawn))
-    app.add_handler(CommandHandler("owspawnall",           ow_spawn_all))
-    app.add_handler(CommandHandler("owclearspawn",         ow_clear_spawn))
-    app.add_handler(CommandHandler("setspawnrate",         set_spawn_rate))
-    app.add_handler(CommandHandler("setbattledifficulty",  set_battle_difficulty))
-    app.add_handler(CommandHandler("sethealcost",          set_heal_cost))
-    app.add_handler(CommandHandler("setguildcost",         set_guild_cost))
-
-    # Event management
-    app.add_handler(CommandHandler("owevent",       ow_event))
-    app.add_handler(CommandHandler("owstop",        ow_stop_event))
-
-    # User management
-    app.add_handler(CommandHandler("owban",         ow_ban))
-    app.add_handler(CommandHandler("owunban",       ow_unban))
-    app.add_handler(CommandHandler("owwipe",        ow_wipe))
-    app.add_handler(CommandHandler("setlevel",      set_level))
-    app.add_handler(CommandHandler("setadmin",      set_admin))
-    app.add_handler(CommandHandler("removeadmin",   remove_admin))
-
-    # Broadcast & system
-    app.add_handler(CommandHandler("owbroadcast",   ow_broadcast))
-    app.add_handler(CommandHandler("owannounce",    ow_announce))
-    app.add_handler(CommandHandler("maintenance",   maintenance_handler))
-    app.add_handler(CommandHandler("setshinyrate",  set_shiny_rate))
-    app.add_handler(CommandHandler("setalpha",      set_alpha_rate))
-    app.add_handler(CommandHandler("owstats",       ow_stats))
-    app.add_handler(CommandHandler("owlogs",        ow_logs))
-    app.add_handler(CommandHandler("owuserinfo",    ow_user_info))
-
-    # ── Scheduler ─────────────────────────────────────────────────────────────
+    # ── Scheduler ────────────────────────────────────────────────────────────
     jq = app.job_queue
     if jq:
         import config as _spawn_cfg
-        jq.run_repeating(spawn_job,       interval=_spawn_cfg.SPAWN_INTERVAL_MINUTES * 60, first=30, name="spawn_job")
-        jq.run_repeating(timeout_job,     interval=60,   first=60,   name="timeout_job")
-        jq.run_repeating(weather_job,     interval=7200, first=10,   name="weather_job")
-        jq.run_repeating(event_check_job, interval=60,   first=30,   name="event_check_job")
+        jq.run_repeating(spawn_job,                  interval=_spawn_cfg.SPAWN_INTERVAL_MINUTES * 60, first=30,  name="spawn_job")
+        jq.run_repeating(timeout_job,                interval=60,   first=60,   name="timeout_job")
+        jq.run_repeating(weather_job,                interval=7200, first=10,   name="weather_job")
+        jq.run_repeating(event_check_job,            interval=60,   first=30,   name="event_check_job")
+        jq.run_repeating(personal_spawn_timeout_job, interval=30,   first=30,   name="personal_spawn_timeout_job")
+        jq.run_repeating(guild_war_check_job,        interval=3600, first=300,  name="guild_war_check_job")
         logger.info(f"✅ Scheduler jobs registered. Spawn interval: {_spawn_cfg.SPAWN_INTERVAL_MINUTES} menit")
     else:
         logger.warning("⚠️ JobQueue tidak tersedia.")

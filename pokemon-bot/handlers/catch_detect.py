@@ -25,7 +25,6 @@ async def message_catch_handler(update: Update, context: ContextTypes.DEFAULT_TY
     if chat.type not in ("group", "supergroup"):
         return
 
-    # Daftarkan / update grup otomatis saat ada aktivitas
     from systems.spawn_system import register_group as _reg
     _reg(chat.id, chat.title or str(chat.id))
 
@@ -51,7 +50,6 @@ async def message_catch_handler(update: Update, context: ContextTypes.DEFAULT_TY
     try:
         remove_spawn(chat.id)
 
-        # Unpin pesan spawn setelah berhasil ditangkap / diproses
         if spawn_msg_id:
             try:
                 await context.bot.unpin_chat_message(
@@ -71,10 +69,17 @@ async def message_catch_handler(update: Update, context: ContextTypes.DEFAULT_TY
             user.id, user.username or "", user.first_name or "", spawn
         )
 
-        from systems.quest_system import update_quest_progress
+        from systems.move_system import init_pokemon_moves
+        from database.models import Pokemon
         with get_session() as session:
             db_user = get_or_create_user(session, user.id, user.username or "", user.first_name or "")
+            from systems.quest_system import update_quest_progress
             update_quest_progress(db_user, "catch", spawn["rarity"])
+            last_pkmn = session.query(Pokemon).filter_by(
+                owner_id=user.id, pokemon_id=spawn["pokemon_id"]
+            ).order_by(Pokemon.caught_at.desc()).first()
+            if last_pkmn:
+                init_pokemon_moves(last_pkmn.id, spawn.get("types", ["normal"]))
 
         user_display = f"@{user.username}" if user.username else user.first_name
         result_text = format_catch_result(user_display, spawn, catch_result)

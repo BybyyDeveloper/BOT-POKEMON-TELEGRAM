@@ -1,0 +1,659 @@
+Lakukan UPDATE BESAR + REFACTOR TOTAL terhadap Pokemon RPG Telegram Bot berbasis Python menggunakan python-telegram-bot 21.3 + SQLAlchemy + SQLite + APScheduler.
+
+TARGET:
+
+* Tambahkan fitur Guild modern lengkap
+* Upgrade battle system menjadi REAL POKEMON BATTLE
+* Tambahkan TM & move system
+* Perbaiki seluruh command yang conflict/error
+* Audit seluruh handler, callback query, scheduler, dan database
+* Pastikan semua fitur sinkron tanpa bug
+* Refactor code agar clean, modular, scalable, dan stabil 24/7
+
+PROJECT INFO:
+
+* Python 3.11
+* python-telegram-bot 21.3
+* SQLAlchemy 2.0
+* APScheduler
+* SQLite
+* PokeAPI integration
+* Struktur modular:
+
+  * handlers/
+  * systems/
+  * database/
+  * scheduler/
+
+==================================================
+🔥 PRIORITAS UTAMA
+==================
+
+1. CEK DAN PERBAIKI SELURUH COMMAND
+   Lakukan audit total:
+
+* duplicate handlers
+* duplicate callback query
+* scheduler conflict
+* async issue
+* missing await
+* circular import
+* handler tidak ter-register
+* broken callback data
+* command mati
+* silent error
+* database desync
+
+PASTIKAN SEMUA COMMAND BERFUNGSI:
+
+* /start
+* /menu
+* /profile
+* /inventory
+* /leaderboard
+* /battle
+* /setbattle
+* /heal
+* /daily
+* /quest
+* /claim
+* /mypokemon
+* /pokemon
+* /renamepokemon
+* /favorite
+* /release
+* /shop
+* /buy
+* /sell
+* /guild
+* /guildcreate
+* /guildjoin
+* /guildleave
+* /guildlist
+* /eventstatus
+* /eventlist
+
+FIX TOTAL:
+
+* /eventlist tidak bisa digunakan
+* callback event rusak
+* inline keyboard event error
+
+==================================================
+⚔️ REAL POKEMON MOVE SYSTEM
+===========================
+
+UPGRADE TOTAL battle system agar menggunakan move Pokemon asli dari PokeAPI.
+
+TARGET:
+
+* Setiap Pokemon memiliki move sungguhan
+* Menggunakan learnset asli
+* Damage calculation seperti game Pokemon
+* Ada TM system
+* Ada move inventory
+* Bisa custom move set
+
+==================================================
+🔥 MOVE SYSTEM
+==============
+
+Setiap Pokemon memiliki:
+
+* max 4 active move
+* move pool
+* learned moves
+* PP system
+
+DATA MOVE:
+
+* name
+* type
+* power
+* accuracy
+* pp
+* damage_class
+* effect
+* effect_chance
+
+Gunakan endpoint:
+
+* /pokemon/{name}
+* /move/{id}
+
+==================================================
+📚 LEARNSET SYSTEM
+==================
+
+Pokemon belajar move berdasarkan:
+
+* level up
+* evolution
+* TM
+
+Saat level naik:
+
+* cek learnset dari API
+* tampilkan notif:
+  "Pokemon ingin mempelajari Flamethrower!"
+
+Jika slot penuh:
+
+* player pilih move yang diganti
+
+==================================================
+💿 TM SYSTEM
+============
+
+Tambahkan item baru:
+
+* TM Common
+* TM Rare
+* TM Epic
+* TM Legendary
+
+TM digunakan untuk:
+
+* gacha move random
+* membuka move baru
+* disimpan di move inventory
+
+RARITY MOVE:
+TM Common:
+
+* tackle
+* scratch
+* ember
+* water gun
+
+TM Rare:
+
+* thunderbolt
+* ice beam
+* psychic
+
+TM Epic:
+
+* flamethrower
+* hydro pump
+* earthquake
+
+TM Legendary:
+
+* draco meteor
+* blast burn
+* origin pulse
+
+==================================================
+🎒 MOVE INVENTORY
+=================
+
+Tambahkan:
+
+* move_inventory
+
+COMMAND BARU:
+
+* /moves
+* /setmove
+* /forgetmove
+* /tmshop
+* /usetm
+
+Player dapat:
+
+* melihat move
+* memasang move
+* menghapus move
+* mengganti move
+
+==================================================
+⚙️ SET MOVE SYSTEM
+==================
+
+Command:
+/setmove <pokemon_no>
+
+Tampilkan:
+
+* Slot 1
+* Slot 2
+* Slot 3
+* Slot 4
+
+VALIDASI:
+
+* tidak boleh duplicate move
+* move harus valid untuk Pokemon tersebut
+* PP tersimpan permanen
+
+==================================================
+⚔️ REAL DAMAGE CALCULATION
+==========================
+
+Gunakan formula Pokemon asli.
+
+Factor:
+
+* level
+* attack
+* defense
+* special attack
+* special defense
+* move power
+* STAB
+* critical hit
+* weather
+* type effectiveness
+* random multiplier
+
+Tambahkan:
+
+* miss attack
+* recoil damage
+* buff/debuff
+* status effect
+
+==================================================
+🌪️ STATUS EFFECT SYSTEM
+========================
+
+Tambahkan:
+
+* burn
+* poison
+* freeze
+* paralysis
+* sleep
+* confusion
+
+Status harus benar-benar bekerja.
+
+==================================================
+🌦️ WEATHER BATTLE EFFECT
+=========================
+
+Cuaca mempengaruhi battle:
+
+* sunny boost fire
+* rain boost water
+* sandstorm chip damage
+* hail chip damage
+
+==================================================
+🧠 AI BATTLE SYSTEM
+===================
+
+AI memilih move berdasarkan:
+
+* effectiveness
+* power
+* remaining HP
+* status condition
+
+==================================================
+🏰 UPDATE BESAR GUILD SYSTEM
+============================
+
+Tambahkan guild modern seperti MMORPG.
+
+==================================================
+👑 GUILD RANK
+=============
+
+Role:
+
+* Leader
+* Co-Leader
+* Officer
+* Member
+
+==================================================
+💰 GUILD CONTRIBUTION
+=====================
+
+Member bisa donate:
+
+* coins
+* gems
+* items
+
+Contribution tersimpan permanen.
+Tambahkan leaderboard contribution.
+
+==================================================
+📈 GUILD LEVELING
+=================
+
+Guild memiliki:
+
+* EXP
+* Level
+* Guild Buff
+
+Buff:
+
+* bonus exp
+* bonus coin
+* bonus catch rate
+* bonus shiny rate
+
+==================================================
+📋 GUILD QUEST
+==============
+
+Quest harian:
+
+* catch pokemon
+* battle
+* donate
+
+Reward:
+
+* guild exp
+* guild coin
+* gems
+
+==================================================
+🛒 GUILD SHOP
+=============
+
+Tambahkan:
+
+* buff item
+* cosmetic
+* guild badge
+* special potion
+
+==================================================
+⚔️ GUILD WAR
+============
+
+Tambahkan:
+
+* Guild vs Guild
+* weekly ranking
+* reward mingguan
+* war log
+
+==================================================
+📜 GUILD LOG
+============
+
+Simpan:
+
+* join
+* leave
+* kick
+* promote
+* donate
+* guild war
+
+==================================================
+⚙️ GUILD SETTINGS
+=================
+
+Leader dapat:
+
+* ubah emblem
+* ubah description
+* visibility
+* minimum level
+
+==================================================
+📨 GUILD INVITE SYSTEM
+======================
+
+Tambahkan:
+
+* /guildinvite
+* /guildaccept
+* /guildkick
+* /guildpromote
+* /guilddemote
+
+==================================================
+⏳ GUILD COOLDOWN
+================
+
+Tambahkan:
+
+* anti spam join
+* anti spam leave
+* cooldown 24 jam
+
+==================================================
+🛒 UPDATE TOTAL SHOP SYSTEM
+===========================
+
+UBAH sistem Pokeball sepenuhnya.
+
+Pokeball:
+
+* Pokeball
+* Great Ball
+* Ultra Ball
+* Master Ball
+
+TIDAK DIGUNAKAN UNTUK AUTO CATCH.
+
+==================================================
+🌿 PERSONAL SPAWN SYSTEM
+========================
+
+Pokeball digunakan untuk:
+
+* spawn pokemon pribadi
+
+COMMAND:
+
+* /spawnpokeball
+* /spawngreatball
+* /spawnultraball
+* /spawnmasterball
+
+FITUR:
+
+* spawn khusus user
+* hanya user tersebut yang bisa menangkap
+* user lain gagal menangkap
+
+Label spawn:
+"Pokemon Milik <username>"
+
+Timeout:
+
+* 3 menit
+* jika timeout -> kabur
+* ball hangus
+
+RARITY:
+Pokeball:
+
+* Common
+* Uncommon
+
+Great Ball:
+
+* Rare
+
+Ultra Ball:
+
+* Epic
+* Legendary
+
+Master Ball:
+
+* Mythical
+* Ultra Beast
+
+==================================================
+🌿 UPDATE SPAWN SYSTEM
+======================
+
+Perbaiki:
+
+* double spawn
+* ghost spawn
+* desync database
+* stuck spawn
+
+Tambahkan:
+
+* auto cleanup
+* spawn validator
+* spawn recovery setelah restart
+* anti duplicate spawn per group
+* memory cache spawn
+
+==================================================
+⚔️ UPDATE BATTLE SYSTEM
+=======================
+
+Perbaiki:
+
+* damage overflow
+* HP sync
+* EXP overflow
+* stuck battle
+* timeout battle
+
+Tambahkan:
+
+* critical hit
+* dodge chance
+* animation text
+* combo move
+* battle effect
+
+==================================================
+📦 DATABASE UPDATE
+==================
+
+Tambahkan tabel:
+
+* guild_members
+* guild_logs
+* guild_wars
+* guild_quests
+* guild_contributions
+* personal_spawns
+* pokemon_moves
+* learned_moves
+* move_inventory
+* battle_status
+
+Tambahkan migration aman:
+
+* auto create
+* tidak merusak database lama
+
+==================================================
+🧠 OPTIMASI CODE
+================
+
+Refactor:
+
+* modular
+* reusable
+* centralized utilities
+* centralized embeds
+* centralized config
+* centralized logging
+
+Tambahkan:
+
+* global error handler
+* anti crash
+* validation system
+* cooldown manager
+* async safe API request
+* cache system
+
+==================================================
+🎨 UI/UX UPDATE
+===============
+
+Perbaiki:
+
+* inline keyboard
+* pagination
+* embed style
+* emoji consistency
+* modern interface
+
+==================================================
+🔒 SECURITY UPDATE
+==================
+
+Tambahkan:
+
+* anti spam
+* anti abuse economy
+* anti abuse battle
+* anti duplicate reward
+* owner validation
+* admin validation
+* cooldown global
+
+==================================================
+📁 STRUKTUR YANG DIHARAPKAN
+===========================
+
+handlers/
+
+* guild.py
+* guild_war.py
+* guild_shop.py
+* personal_spawn.py
+* move_handler.py
+* tm_handler.py
+
+systems/
+
+* guild_system.py
+* guild_war_system.py
+* move_system.py
+* battle_engine.py
+* cooldown_system.py
+* spawn_validator.py
+* api_cache.py
+
+database/
+
+* migration.py
+
+==================================================
+🎯 FINAL TARGET
+===============
+
+BOT HARUS:
+
+* stabil
+* clean architecture
+* scalable
+* minim bug
+* siap online 24/7
+* modern RPG experience
+* competitive battle system
+
+PASTIKAN:
+
+* semua handler ter-register
+* semua callback berjalan
+* semua scheduler aktif
+* tidak ada command mati
+* /eventlist FIX TOTAL
+* guild system modern
+* move system bekerja
+* TM system bekerja
+* personal spawn bekerja
+* battle system seperti Pokemon asli
+
+Tambahkan:
+
+* komentar code jelas
+* TODO future feature
+* detailed logging debug
+* fallback jika API gagal
+* cache API untuk performa
