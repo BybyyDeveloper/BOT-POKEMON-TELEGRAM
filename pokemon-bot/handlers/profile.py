@@ -40,14 +40,15 @@ async def profile_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         inv_summary = ", ".join(f"{v}x {k}" for k, v in list(inv.items())[:3]) or "Kosong"
         win_rate    = int(t_wins / t_battles * 100) if t_battles > 0 else 0
 
+    safe_name = display_name.replace("_", "\\_").replace("*", "\\*").replace("[", "\\[").replace("`", "\\`")
+    prestige_text = f" (Prestige {prestige})" if prestige > 0 else ""
     text = (
         f"👤 *PROFIL TRAINER*\n"
         f"{'─' * 28}\n"
-        f"🏷️ *{display_name}*\n"
+        f"🏷️ {safe_name}\n"
         f"🎖️ {rank}\n\n"
         f"📊 *Stats:*\n"
-        f"  ⭐ Level *{level}*"
-        + (f" (Prestige {prestige})" if prestige > 0 else "") + "\n"
+        f"  ⭐ Level *{level}*{prestige_text}\n"
         f"  {bar}\n"
         f"  💰 Koin: *{coins:,}*\n"
         f"  💎 Gems: *{gems}*\n"
@@ -60,7 +61,7 @@ async def profile_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"⚔️ *Battle:*\n"
         f"  Total: *{t_battles}* | Menang: *{t_wins}*\n"
         f"  Win Rate: *{win_rate}%*\n\n"
-        f"🎒 Inventori: _{inv_summary}_\n"
+        f"🎒 Inventori: {inv_summary}\n"
         f"{'─' * 28}\n"
         f"_/mypokemon untuk lihat koleksi_"
     )

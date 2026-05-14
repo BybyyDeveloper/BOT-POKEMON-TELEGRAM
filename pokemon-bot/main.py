@@ -67,7 +67,9 @@ from handlers.owner import (
     set_heal_cost,
     set_guild_cost,
     set_tm_price,
+    ow_raid_start, ow_raid_stop, ow_raid_toggle_attack,
 )
+from handlers.raid_boss import raidattack_handler, raidstatus_handler, raidrank_handler
 from handlers.owner_panel import (
     owner_panel_command, owner_panel_callback, owner_waiting_handler,
 )
@@ -181,6 +183,11 @@ async def personal_spawn_timeout_job(context: ContextTypes.DEFAULT_TYPE):
 async def guild_war_check_job(context: ContextTypes.DEFAULT_TYPE):
     from scheduler.tasks import run_guild_war_check
     await run_guild_war_check(context.bot)
+
+
+async def raid_expire_job(context: ContextTypes.DEFAULT_TYPE):
+    from systems.raid_system import expire_old_raids
+    expire_old_raids()
 
 
 # ── Maintenance guard ───────────────────────────────────────────────────────
@@ -378,6 +385,14 @@ def main():
     app.add_handler(CommandHandler("owuserinfo",        ow_user_info))
     app.add_handler(CommandHandler("settmprice",        set_tm_price))
 
+    # ── Raid Boss commands ────────────────────────────────────────────────────
+    app.add_handler(CommandHandler("raidattack",    raidattack_handler))
+    app.add_handler(CommandHandler("raidstatus",    raidstatus_handler))
+    app.add_handler(CommandHandler("raidrank",      raidrank_handler))
+    app.add_handler(CommandHandler("owraidstart",   ow_raid_start))
+    app.add_handler(CommandHandler("owraidstop",    ow_raid_stop))
+    app.add_handler(CommandHandler("owraidtoggle",  ow_raid_toggle_attack))
+
     # ── Scheduler ────────────────────────────────────────────────────────────
     jq = app.job_queue
     if jq:
@@ -388,6 +403,7 @@ def main():
         jq.run_repeating(event_check_job,            interval=60,   first=30,   name="event_check_job")
         jq.run_repeating(personal_spawn_timeout_job, interval=30,   first=30,   name="personal_spawn_timeout_job")
         jq.run_repeating(guild_war_check_job,        interval=3600, first=300,  name="guild_war_check_job")
+        jq.run_repeating(raid_expire_job,            interval=3600, first=600,  name="raid_expire_job")
         logger.info(f"✅ Scheduler jobs registered. Spawn interval: {_spawn_cfg.SPAWN_INTERVAL_MINUTES} menit")
     else:
         logger.warning("⚠️ JobQueue tidak tersedia.")

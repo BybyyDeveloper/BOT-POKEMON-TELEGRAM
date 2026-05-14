@@ -32,13 +32,13 @@ EXP_MULTIPLIER: float = 1.15
 
 # ── Rarity rates (must sum to 1.0) ────────────────────────────────────────────
 RARITY_RATES: dict[str, float] = {
-    "common":      0.50,
-    "uncommon":    0.25,
-    "rare":        0.13,
-    "epic":        0.07,
-    "legendary":   0.03,
-    "mythical":    0.015,
-    "ultra_beast": 0.005,
+    "common":      0.525,
+    "uncommon":    0.265,
+    "rare":        0.14,
+    "epic":        0.06,
+    "legendary":   0.007,
+    "mythical":    0.002,
+    "ultra_beast": 0.001,
 }
 
 RARITY_EMOJI: dict[str, str] = {

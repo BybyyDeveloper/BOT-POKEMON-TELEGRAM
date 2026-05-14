@@ -1346,3 +1346,200 @@ async def set_tm_price(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"_Perubahan langsung berlaku di /tmshop dan /shop_",
         parse_mode="Markdown"
     )
+
+
+# ─── Raid Boss ──────────────────────────────────────────────────────────────
+
+_RAID_RARITY_IDS = {
+    "legendary":   None,
+    "mythical":    None,
+    "ultra_beast": None,
+}
+
+
+@owner_only
+async def ow_raid_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/owraidstart <chat_id> [rarity] [pokemon_id]
+
+    Contoh:
+      /owraidstart -100123456789
+      /owraidstart -100123456789 mythical
+      /owraidstart -100123456789 legendary 150
+    """
+    user = update.effective_user
+    args = context.args or []
+    if not args:
+        await update.message.reply_text(
+            "❌ Penggunaan: `/owraidstart <chat_id> [rarity] [pokemon_id]`\n\n"
+            "Rarity: legendary (default), mythical, ultra\\_beast\n"
+            "Contoh: `/owraidstart -100123456789 mythical`",
+            parse_mode="Markdown"
+        )
+        return
+
+    try:
+        chat_id = int(args[0])
+    except ValueError:
+        await update.message.reply_text("❌ chat\\_id harus berupa angka.", parse_mode="Markdown")
+        return
+
+    rarity = "legendary"
+    if len(args) >= 2 and args[1] in ("legendary", "mythical", "ultra_beast"):
+        rarity = args[1]
+
+    pokemon_id_forced: int | None = None
+    if len(args) >= 3:
+        try:
+            pokemon_id_forced = int(args[2])
+        except ValueError:
+            pass
+
+    await update.message.reply_text(
+        f"⏳ Menyiapkan Raid Boss *{rarity}* di chat `{chat_id}`...",
+        parse_mode="Markdown"
+    )
+
+    from config import LEGENDARY_IDS, MYTHICAL_IDS, ULTRA_BEAST_IDS
+    id_pool = {
+        "legendary":   list(LEGENDARY_IDS),
+        "mythical":    list(MYTHICAL_IDS),
+        "ultra_beast": list(ULTRA_BEAST_IDS),
+    }
+
+    if pokemon_id_forced:
+        pid = pokemon_id_forced
+    else:
+        pool = id_pool.get(rarity, list(LEGENDARY_IDS))
+        pid = random.choice(pool)
+
+    pkmn_data = fetch_pokemon(pid)
+    if not pkmn_data:
+        await update.message.reply_text(f"❌ Gagal fetch Pokemon ID {pid} dari PokeAPI. Coba lagi.")
+        return
+
+    pkmn_data["rarity"] = rarity
+
+    from systems.raid_system import start_raid, get_active_raid
+    active = get_active_raid(chat_id)
+    if active:
+        await update.message.reply_text(
+            f"⚠️ Sudah ada Raid Boss *{active['pokemon_name']}* aktif di chat itu!\n"
+            f"HP: {active['current_hp']:,}/{active['max_hp']:,}",
+            parse_mode="Markdown"
+        )
+        return
+
+    raid_info = start_raid(chat_id, pkmn_data, user.id)
+    raid_id = raid_info["raid_id"]
+    max_hp = raid_info["max_hp"]
+    pkmn_name = raid_info["pokemon_name"]
+
+    from config import RARITY_EMOJI
+    from services.pokemon_service import get_type_emoji as _gte
+    type_list = pkmn_data.get("types", ["normal"])
+    type_str = " ".join(_gte(t) for t in type_list)
+    rarity_e = RARITY_EMOJI.get(rarity, "🌟")
+
+    hp_bar = "█" * 16
+    announce_text = (
+        f"🚨 *RAID BOSS MUNCUL!*\n"
+        f"{'═' * 30}\n\n"
+        f"{rarity_e} *{pkmn_name.upper()}*\n"
+        f"Rarity: {rarity.upper()}\n"
+        f"Tipe: {type_str}\n\n"
+        f"❤️ HP: *{max_hp:,}/{max_hp:,}* (100%)\n"
+        f"`{hp_bar}`\n\n"
+        f"⚔️ Gunakan */raidattack* untuk menyerang!\n"
+        f"📊 Cek status: */raidstatus*\n\n"
+        f"_HP Total: {max_hp:,} (anti-cheat)_\n"
+        f"_Ketika boss kalah, Pokemon akan bisa ditangkap!_"
+    )
+
+    try:
+        sprite = pkmn_data.get("sprite") or pkmn_data.get("display_sprite")
+        if sprite:
+            sent = await context.bot.send_photo(
+                chat_id=chat_id,
+                photo=sprite,
+                caption=announce_text,
+                parse_mode="Markdown",
+            )
+        else:
+            sent = await context.bot.send_message(
+                chat_id=chat_id,
+                text=announce_text,
+                parse_mode="Markdown",
+            )
+        try:
+            await context.bot.pin_chat_message(
+                chat_id=chat_id, message_id=sent.message_id, disable_notification=False
+            )
+        except Exception:
+            pass
+
+        from systems.raid_system import update_raid_message_id
+        update_raid_message_id(raid_id, sent.message_id)
+
+        await update.message.reply_text(
+            f"✅ Raid Boss *{pkmn_name}* ({rarity}) berhasil di-spawn!\n"
+            f"❤️ HP: *{max_hp:,}*\n"
+            f"📍 Chat ID: `{chat_id}`",
+            parse_mode="Markdown"
+        )
+    except Exception as e:
+        await update.message.reply_text(
+            f"❌ Gagal kirim pesan ke chat {chat_id}.\n"
+            f"Pastikan bot adalah admin di grup tsb.\nError: {e}"
+        )
+
+
+@owner_only
+async def ow_raid_stop(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/owraidstop <chat_id> — Force stop active raid in a group."""
+    args = context.args or []
+    if not args:
+        await update.message.reply_text("❌ Penggunaan: `/owraidstop <chat_id>`", parse_mode="Markdown")
+        return
+    try:
+        chat_id = int(args[0])
+    except ValueError:
+        await update.message.reply_text("❌ chat\\_id harus angka.", parse_mode="Markdown")
+        return
+
+    from database.engine import get_session
+    from database.models import RaidBoss
+    with get_session() as session:
+        boss = session.query(RaidBoss).filter_by(chat_id=chat_id, status="active").first()
+        if not boss:
+            await update.message.reply_text("❌ Tidak ada raid aktif di chat tersebut.")
+            return
+        boss_name = boss.pokemon_name
+        boss.status = "expired"
+
+    await update.message.reply_text(
+        f"✅ Raid Boss *{boss_name}* di chat `{chat_id}` telah dihentikan.",
+        parse_mode="Markdown"
+    )
+    try:
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=f"⚠️ *Raid Boss {boss_name} telah berakhir!*\n_Raid dihentikan oleh admin._",
+            parse_mode="Markdown",
+        )
+    except Exception:
+        pass
+
+
+@owner_only
+async def ow_raid_toggle_attack(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """/owraidtoggle — Toggle boss counter-attack on/off."""
+    from database.engine import get_setting, set_setting
+    current = get_setting("raid_boss_can_attack", "0")
+    new_val = "0" if current == "1" else "1"
+    set_setting("raid_boss_can_attack", new_val)
+    status = "AKTIF 🔴" if new_val == "1" else "NONAKTIF 🟢"
+    await update.message.reply_text(
+        f"⚙️ Boss Counter-Attack: *{status}*\n"
+        f"_(Berlaku untuk raid berikutnya)_",
+        parse_mode="Markdown"
+    )

@@ -7,17 +7,39 @@ from database.engine import engine
 logger = logging.getLogger(__name__)
 
 _MIGRATIONS = [
+    # Users — base columns that might be missing in old DBs
+    ("users", "prestige", "INTEGER DEFAULT 0"),
+    ("users", "stamina", "INTEGER DEFAULT 100"),
+    ("users", "energy", "INTEGER DEFAULT 100"),
+    ("users", "last_spawn_msg", "INTEGER DEFAULT 0"),
+    ("users", "reputation", "INTEGER DEFAULT 0"),
+    ("users", "title", "VARCHAR(64) DEFAULT 'Rookie Trainer'"),
+    ("users", "badges", "TEXT DEFAULT '[]'"),
+    ("users", "achievements", "TEXT DEFAULT '[]'"),
+    ("users", "active_quest", "TEXT DEFAULT '{}'"),
+    ("users", "quest_progress", "TEXT DEFAULT '{}'"),
+    ("users", "weekly_quest", "TEXT DEFAULT '{}'"),
+    ("users", "is_banned", "BOOLEAN DEFAULT 0"),
+    ("users", "ban_reason", "VARCHAR(255) DEFAULT ''"),
     ("users", "last_guild_join", "INTEGER DEFAULT 0"),
     ("users", "last_guild_leave", "INTEGER DEFAULT 0"),
     ("users", "guild_role", "VARCHAR(20) DEFAULT 'member'"),
     ("users", "guild_contribution", "INTEGER DEFAULT 0"),
     ("users", "move_inventory", "TEXT DEFAULT '[]'"),
+    # Pokemon
     ("pokemon", "active_moves", "TEXT DEFAULT '[]'"),
+    ("pokemon", "base_spatk", "INTEGER DEFAULT 50"),
+    ("pokemon", "base_spdef", "INTEGER DEFAULT 50"),
+    ("pokemon", "base_spd", "INTEGER DEFAULT 50"),
+    ("pokemon", "status_effect", "VARCHAR(20) DEFAULT NULL"),
+    ("pokemon", "sprite_url", "TEXT DEFAULT ''"),
+    # Battles
     ("battles", "challenger_atk_stage", "INTEGER DEFAULT 0"),
     ("battles", "challenger_def_stage", "INTEGER DEFAULT 0"),
     ("battles", "opponent_atk_stage", "INTEGER DEFAULT 0"),
     ("battles", "opponent_def_stage", "INTEGER DEFAULT 0"),
     ("battles", "weather_effect", "VARCHAR(20) DEFAULT 'none'"),
+    # Guilds
     ("guilds", "min_level", "INTEGER DEFAULT 1"),
     ("guilds", "is_public", "BOOLEAN DEFAULT 1"),
     ("guilds", "total_wins", "INTEGER DEFAULT 0"),
@@ -28,6 +50,7 @@ _MIGRATIONS = [
     ("guilds", "buff_shiny", "REAL DEFAULT 1.0"),
     ("guilds", "notice", "TEXT DEFAULT ''"),
     ("guilds", "gems", "INTEGER DEFAULT 0"),
+    # Active spawns
     ("active_spawns", "spawn_lock", "BOOLEAN DEFAULT 0"),
 ]
 

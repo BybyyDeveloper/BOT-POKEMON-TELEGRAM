@@ -298,3 +298,37 @@ class BotSettings(Base):
     __tablename__ = "bot_settings"
     key = Column(String(64), primary_key=True)
     value = Column(String(256), default="")
+
+
+class RaidBoss(Base):
+    __tablename__ = "raid_bosses"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    chat_id = Column(BigInteger, nullable=False)
+    pokemon_id = Column(Integer, nullable=False)
+    pokemon_name = Column(String(64), nullable=False)
+    rarity = Column(String(20), default="legendary")
+    max_hp = Column(Integer, nullable=False)
+    current_hp = Column(Integer, nullable=False)
+    types = Column(String(64), default="normal")
+    sprite_url = Column(Text, default="")
+    hp_base = Column(Integer, default=100)
+    atk_base = Column(Integer, default=100)
+    def_base = Column(Integer, default=80)
+    status = Column(String(20), default="active")
+    started_at = Column(Integer, default=lambda: int(time.time()))
+    message_id = Column(Integer, nullable=True)
+    started_by = Column(BigInteger, nullable=True)
+    boss_can_attack = Column(Boolean, default=False)
+    participants = relationship("RaidParticipant", back_populates="raid", lazy="dynamic")
+
+
+class RaidParticipant(Base):
+    __tablename__ = "raid_participants"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    raid_id = Column(Integer, ForeignKey("raid_bosses.id"), nullable=False)
+    user_id = Column(BigInteger, nullable=False)
+    username = Column(String(64), default="")
+    first_name = Column(String(64), default="")
+    damage_dealt = Column(Integer, default=0)
+    last_attack = Column(Integer, default=0)
+    raid = relationship("RaidBoss", back_populates="participants")
