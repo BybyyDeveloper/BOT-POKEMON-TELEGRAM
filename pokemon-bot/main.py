@@ -16,7 +16,7 @@ from telegram.ext import (
 
 from config import TOKEN
 from database.engine import init_db
-from handlers.start import start_handler
+from handlers.start import start_handler, info_handler
 from handlers.profile import profile_handler, stats_handler
 from handlers.catch_detect import message_catch_handler, hint_handler
 from handlers.mypokemon import (
@@ -256,6 +256,7 @@ def main():
 
     # ── Core ─────────────────────────────────────────────────────────────────
     app.add_handler(CommandHandler("start",         start_handler))
+    app.add_handler(CommandHandler("info",          info_handler))
     app.add_handler(CommandHandler("menu",          menu_handler))
     app.add_handler(CommandHandler("profile",       profile_handler))
     app.add_handler(CommandHandler("stats",         stats_handler))

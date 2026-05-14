@@ -6,6 +6,37 @@ from systems.quest_system import assign_daily_quest
 from systems.level_system import get_rank_title
 
 
+async def info_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    chat = update.effective_chat
+    if not user or not chat:
+        return
+
+    user_id = user.id
+    username = f"@{user.username}" if user.username else "_(tidak ada username)_"
+
+    if chat.type in ("group", "supergroup"):
+        chat_info = (
+            f"💬 *Info Grup:*\n"
+            f"  📌 Nama: *{chat.title}*\n"
+            f"  🆔 Group ID: `{chat.id}`\n\n"
+        )
+    else:
+        chat_info = ""
+
+    text = (
+        f"ℹ️ *INFO ID*\n"
+        f"{'─' * 25}\n\n"
+        f"👤 *Info Kamu:*\n"
+        f"  🆔 User ID: `{user_id}`\n"
+        f"  📛 Username: {username}\n"
+        f"  🏷️ Nama: {user.first_name or '-'}\n\n"
+        f"{chat_info}"
+        f"_Salin ID di atas dengan tap pada teks ID_"
+    )
+    await update.message.reply_text(text, parse_mode="Markdown")
+
+
 def _menu_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [
