@@ -45,13 +45,24 @@ _DIFFICULTY_SETTINGS = {
 }
 
 
-def _scale_wild_level(player_level: int) -> int:
-    from database.engine import get_setting
-    difficulty = get_setting("battle_difficulty", "hard")
-    cfg = _DIFFICULTY_SETTINGS.get(difficulty, _DIFFICULTY_SETTINGS["hard"])
-    if random.random() < cfg["hard_chance"]:
-        return max(1, player_level + random.randint(cfg["hard_min"], cfg["hard_max"]))
-    return max(1, player_level - random.randint(cfg["easy_min"], cfg["easy_max"]))
+def _scale_wild_level(pokemon_level: int) -> int:
+    """Scaling level musuh berdasarkan level Pokemon aktif pemain.
+    Level rendah (1-10): seimbang ±1-2
+    Level 11-20: sedikit lebih sulit, +0 sampai +3
+    Level 21-40: sedang, +1 sampai +5
+    Level 41+: agak sulit, +2 sampai +6
+    """
+    if pokemon_level <= 10:
+        offset = random.randint(-2, 2)
+    elif pokemon_level <= 20:
+        offset = random.randint(-1, 3)
+    elif pokemon_level <= 40:
+        offset = random.randint(0, 5)
+    elif pokemon_level <= 60:
+        offset = random.randint(1, 6)
+    else:
+        offset = random.randint(2, 8)
+    return max(1, min(100, pokemon_level + offset))
 
 
 def _battle_keyboard(moves: list[dict]) -> InlineKeyboardMarkup:
@@ -154,49 +165,65 @@ async def setbattle_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not user:
         return
 
+    # ── Tampilkan list Pokemon jika tidak ada argumen ──────────────────────────
     if not context.args:
         with get_session() as session:
             db_user = get_or_create_user(session, user.id, user.username or "", user.first_name or "")
+            all_pkmn = list(session.query(Pokemon).filter_by(owner_id=user.id).order_by(Pokemon.id).all())
+            if not all_pkmn:
+                await update.message.reply_text(
+                    "❌ Kamu belum punya Pokemon! Tangkap dulu di group.",
+                    parse_mode="Markdown"
+                )
+                return
             team = json.loads(db_user.active_team or "[]")
-            if not team:
-                await update.message.reply_text("❌ Belum ada Pokemon aktif. Gunakan `/setbattle <nomor>`", parse_mode="Markdown")
-                return
-            pkmn = session.get(Pokemon, team[0])
-            if not pkmn:
-                await update.message.reply_text("❌ Pokemon tidak ditemukan.")
-                return
-            moves = get_pokemon_active_moves(pkmn.id)
-            move_names = [m["display_name"] for m in moves]
-            await update.message.reply_text(
-                f"🎖️ Pokemon aktif: *{pkmn.nickname or pkmn.name}* (Lv.{pkmn.level})\n"
-                f"❤️ HP: {pkmn.current_hp}/{pkmn.max_hp}\n"
-                f"📖 Moves: {', '.join(move_names) or 'Belum ada'}",
-                parse_mode="Markdown"
-            )
+            active_id = team[0] if team else None
+            rows: list[str] = ["🎖️ *DAFTAR POKEMON KAMU*\n" + "─" * 28]
+            for i, p in enumerate(all_pkmn, 1):
+                is_active = (p.id == active_id)
+                is_fainted = (p.current_hp <= 0)
+                is_shiny = p.is_shiny
+                disp = p.nickname or p.name
+                shiny_mark = "✨" if is_shiny else ""
+                if is_active:
+                    status = "✅"
+                elif is_fainted:
+                    status = "💀"
+                else:
+                    status = "❤️"
+                hp_pct = int(p.current_hp / max(1, p.max_hp) * 100) if not is_fainted else 0
+                rows.append(
+                    f"`{i:>2}.` {status}{shiny_mark} *{disp}* Lv.{p.level}\n"
+                    f"      HP: {p.current_hp}/{p.max_hp} ({hp_pct}%)"
+                )
+            rows.append("\n_Pilih: /setbattle <nomor>_")
+            rows.append("_Ket: ✅ Aktif | ❤️ Sehat | 💀 Pingsan_")
+        await update.message.reply_text("\n".join(rows), parse_mode="Markdown")
         return
 
+    # ── Pilih Pokemon berdasarkan nomor ───────────────────────────────────────
     try:
         num = int(context.args[0]) - 1
     except ValueError:
-        await update.message.reply_text("❌ Masukkan nomor Pokemon.")
+        await update.message.reply_text("❌ Masukkan nomor Pokemon yang valid.")
         return
 
     pkmn_name = ""
     pkmn_level = 1
     pkmn_hp = 0
     pkmn_max_hp = 0
+    pkmn_types: list[str] = []
+    pkmn_id = 0
+    is_fainted = False
     move_names: list[str] = []
 
     with get_session() as session:
         db_user = get_or_create_user(session, user.id, user.username or "", user.first_name or "")
         all_pkmn = list(session.query(Pokemon).filter_by(owner_id=user.id).order_by(Pokemon.id).all())
         if num < 0 or num >= len(all_pkmn):
-            await update.message.reply_text(f"❌ Nomor tidak valid (1-{len(all_pkmn)}).")
+            await update.message.reply_text(f"❌ Nomor tidak valid. Kamu punya {len(all_pkmn)} Pokemon.")
             return
         pkmn = all_pkmn[num]
-        if pkmn.current_hp <= 0:
-            await update.message.reply_text("❌ Pokemon ini pingsan! Heal dulu dengan /heal.")
-            return
         db_user.active_team = json.dumps([pkmn.id])
         pkmn_id = pkmn.id
         pkmn_name = pkmn.nickname or pkmn.name
@@ -204,20 +231,29 @@ async def setbattle_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pkmn_hp = pkmn.current_hp
         pkmn_max_hp = pkmn.max_hp
         pkmn_types = pkmn.types.split(",")
+        is_fainted = pkmn.current_hp <= 0
 
-    moves = get_pokemon_active_moves(pkmn_id)
-    if not moves:
-        init_pokemon_moves(pkmn_id, pkmn_types, pkmn_level)
+    if not is_fainted:
         moves = get_pokemon_active_moves(pkmn_id)
-    move_names = [m["display_name"] for m in moves]
-
-    await update.message.reply_text(
-        f"✅ Pokemon aktif diatur!\n\n"
-        f"🎖️ *{pkmn_name}* (Lv.{pkmn_level})\n"
-        f"❤️ HP: {pkmn_hp}/{pkmn_max_hp}\n"
-        f"📖 Moves: {', '.join(move_names) or 'Belum ada'}",
-        parse_mode="Markdown"
-    )
+        if not moves:
+            init_pokemon_moves(pkmn_id, pkmn_types, pkmn_level)
+            moves = get_pokemon_active_moves(pkmn_id)
+        move_names = [m["display_name"] for m in moves]
+        await update.message.reply_text(
+            f"✅ *{pkmn_name}* sekarang jadi Pokemon aktif!\n\n"
+            f"⭐ Level: {pkmn_level}\n"
+            f"❤️ HP: {pkmn_hp}/{pkmn_max_hp}\n"
+            f"📖 Moves: {', '.join(move_names) or 'Belum ada'}",
+            parse_mode="Markdown"
+        )
+    else:
+        await update.message.reply_text(
+            f"⚠️ *{pkmn_name}* dipilih sebagai aktif, tapi sedang *pingsan*!\n\n"
+            f"💀 HP: 0/{pkmn_max_hp}\n\n"
+            f"Gunakan /heal terlebih dahulu sebelum bisa battle.\n"
+            f"_Heal akan memulihkan HP Pokemon yang sedang aktif._",
+            parse_mode="Markdown"
+        )
 
 
 @cooldown(5)
@@ -263,11 +299,11 @@ async def battle_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 parse_mode="Markdown"
             )
 
-        player_level = db_user.level
         trainer_name = user.first_name or user.username or "Trainer"
         player_fighter = _make_engine_fighter_from_db(pkmn, is_player=True)
+        pkmn_battle_level = pkmn.level
 
-    wild_level = _scale_wild_level(player_level)
+    wild_level = _scale_wild_level(pkmn_battle_level)
     wild_data = spawn_pokemon()
     if not wild_data:
         await update.message.reply_text("❌ Tidak bisa spawn wild Pokemon, coba lagi nanti.")

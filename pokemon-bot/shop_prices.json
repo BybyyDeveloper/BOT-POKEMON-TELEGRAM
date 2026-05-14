@@ -8,5 +8,9 @@
   "maxpotion": 12000,
   "revive": 8000,
   "luckycharm": 20000,
-  "expbooster": 15000
+  "expbooster": 15000,
+  "tm_common": 10000,
+  "tm_rare": 25000,
+  "tm_epic": 100000,
+  "tm_legendary": 200000
 }
